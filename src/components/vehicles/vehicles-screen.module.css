@@ -1,0 +1,52 @@
+.filters {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.filters select {
+  min-width: 10rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.card {
+  min-width: 0;
+}
+
+.cardHeading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.cardHeading h2 {
+  overflow-wrap: anywhere;
+}
+
+.vehicleIcon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  background: var(--canvas);
+  color: var(--brand);
+}
+
+.cardDetails {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: auto;
+}

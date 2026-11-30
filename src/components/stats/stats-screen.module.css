@@ -1,0 +1,48 @@
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.metrics dd {
+  margin: 0.3rem 0 0;
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.metrics dd span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.distanceTrack {
+  display: block;
+  width: 100%;
+  max-width: 12rem;
+  height: 0.35rem;
+  margin-block-start: 0.4rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.distanceBar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+
+@media (max-width: 720px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

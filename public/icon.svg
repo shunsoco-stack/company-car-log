@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="くるまノート">
+  <rect width="192" height="192" rx="44" fill="#17372b"/>
+  <rect x="28" y="86" width="136" height="52" rx="16" fill="#f6f8f6"/>
+  <path d="M52 86l18-28h52l18 28" fill="#d7e3dc"/>
+  <circle cx="60" cy="138" r="14" fill="#17372b"/>
+  <circle cx="132" cy="138" r="14" fill="#17372b"/>
+  <circle cx="60" cy="138" r="6" fill="#f6f8f6"/>
+  <circle cx="132" cy="138" r="6" fill="#f6f8f6"/>
+</svg>
