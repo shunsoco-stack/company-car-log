@@ -24,7 +24,9 @@ export function TripDetail({ id }: { id?: string }) {
         <BackLink href="/vehicles">車両一覧へ戻る</BackLink>
         <PageHeading title="走行記録が見つかりません" />
         <Panel>
-          <EmptyState>このブラウザーに該当する走行データがありません。</EmptyState>
+          <EmptyState>
+            このブラウザーに該当する走行記録がありません。車両の走行履歴から選び直してください。
+          </EmptyState>
         </Panel>
       </div>
     );

@@ -53,10 +53,22 @@ export function odometerWarnings(trip: Trip, vehicle: Vehicle, trips: readonly T
   if (trip.returnOdometer < trip.departureOdometer) {
     warnings.push("帰着メーターが出発メーターを下回っています。この走行距離は0 kmになります。");
   }
-  if (referenceOdometer !== null && trip.returnOdometer < referenceOdometer) {
+  if (referenceOdometer !== null && trip.departureOdometer < referenceOdometer) {
     const referenceLabel = previousOdometer === null ? "車両の現在" : "前回帰着時の";
     warnings.push(
-      `帰着メーターが${referenceLabel}メーター（${referenceOdometer} km）を下回っています。`,
+      `出発メーターが${referenceLabel}メーター（${referenceOdometer} km）を下回っています。`,
+    );
+  }
+
+  let next: Trip | undefined;
+  for (const entry of otherTrips) {
+    if (entry.returnedAt > trip.returnedAt && (!next || entry.returnedAt < next.returnedAt)) {
+      next = entry;
+    }
+  }
+  if (next && trip.returnOdometer > next.departureOdometer) {
+    warnings.push(
+      `帰着メーターが次の走行の出発メーター（${next.departureOdometer} km）を上回っています。`,
     );
   }
 

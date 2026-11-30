@@ -188,3 +188,64 @@ test("走行記録がある予約は内容を変えられない", () => {
   const data = dataset({ reservations: [recorded], trips: [trip(recorded)] });
   assert.match(validateReservation(data, { ...recorded, purpose: "内容変更" }), /走行記録.*変更/);
 });
+
+const invalidReservationFields = [
+  ["予約者名が全角空白だけ", { person: "　" }, /予約者/],
+  ["利用目的が空", { purpose: "" }, /利用目的/],
+  ["未知の予約状態", { status: "unknown" }, /状態/],
+  ["空の予約ID", { id: "" }, /ID/],
+  ["開始が24時", { start: "2026-12-01T24:00" }, /日時/],
+  ["帰着日時が欠落", { end: "" }, /日時/],
+];
+
+for (const [description, change, error] of invalidReservationFields) {
+  test(description + "の予約を拒否する", () => {
+    assert.match(validateReservation(dataset(), reservation(change)), error);
+  });
+}
+
+test("日をまたぐ予約には翌日の1分の重複も検出する", () => {
+  const overnight = reservation({ start: "2026-12-01T23:30", end: "2026-12-02T00:01" });
+  const nextDay = reservation({
+    id: "next-day",
+    start: "2026-12-02T00:00",
+    end: "2026-12-02T01:00",
+  });
+  assert.equal(findConflict([overnight], nextDay), overnight);
+});
+
+test("午前0時に終わる予約の直後は空いている", () => {
+  const overnight = reservation({ start: "2026-12-01T23:30", end: "2026-12-02T00:00" });
+  const nextDay = reservation({
+    id: "next-day",
+    start: "2026-12-02T00:00",
+    end: "2026-12-02T01:00",
+  });
+  assert.equal(findConflict([overnight], nextDay), undefined);
+});
+
+test("予約取り消し後は同じ車両と時間で新しい予約を入れられる", () => {
+  const cancelled = reservation({ status: "cancelled" });
+  const replacement = reservation({ id: "replacement" });
+  assert.equal(validateReservation(dataset({ reservations: [cancelled] }), replacement), null);
+});
+
+test("過去の予約を取り消すと走行未記録一覧から外れる", () => {
+  const item = reservation();
+  const now = "2026-12-01T10:10";
+  assert.deepEqual(getUnrecordedReservations([item], [], now), [item]);
+  assert.deepEqual(getUnrecordedReservations([{ ...item, status: "cancelled" }], [], now), []);
+});
+
+test("走行記録を保存すると予約は記録済みになり走行未記録一覧から外れる", () => {
+  const item = reservation();
+  const now = "2026-12-01T10:10";
+  const trips = [trip(item)];
+  assert.equal(getReservationStatus(item, trips, now), "recorded");
+  assert.deepEqual(getUnrecordedReservations([item], trips, now), []);
+});
+
+test("記録済みの予約は端末時計が出発前になっても記録済みのまま", () => {
+  const item = reservation();
+  assert.equal(getReservationStatus(item, [trip(item)], "2026-12-01T08:00"), "recorded");
+});

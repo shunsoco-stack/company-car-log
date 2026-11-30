@@ -26,3 +26,36 @@ export function validateVehicle(vehicle: Vehicle): string | null {
   if (!Object.hasOwn(vehicleStatuses, vehicle.status)) return "車両の状態を選択してください。";
   return null;
 }
+
+function normalizeSearch(value: string) {
+  return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
+}
+
+export function filterVehicles(vehicles: readonly Vehicle[], status = "", query = ""): Vehicle[] {
+  const keyword = normalizeSearch(query);
+  return vehicles.filter(
+    (vehicle) =>
+      (!status || vehicle.status === status) &&
+      (!keyword ||
+        [vehicle.name, vehicle.category, vehicle.fuel].some((value) =>
+          normalizeSearch(value).includes(keyword),
+        )),
+  );
+}
+
+export function resolveVehicleOdometer(
+  input: string,
+  openedOdometer?: number,
+  currentOdometer?: number,
+): number {
+  if (
+    openedOdometer !== undefined &&
+    currentOdometer !== undefined &&
+    input === String(openedOdometer)
+  ) {
+    return currentOdometer;
+  }
+
+  const value = Number(input);
+  return /^\d+$/.test(input) && isNonNegativeInteger(value) ? value : NaN;
+}

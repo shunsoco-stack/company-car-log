@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useApp } from "@/components/app-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TripForm } from "@/components/trips/trip-form";
 import { BackLink, EmptyState, Icon, Loading, PageHeading, Panel } from "@/components/ui";
 import { useRecordLocation } from "@/components/use-record-location";
@@ -26,7 +27,9 @@ export function ReservationDetail({ id }: { id?: string }) {
         <BackLink href="/">予約表へ戻る</BackLink>
         <PageHeading title="予約が見つかりません" />
         <Panel>
-          <EmptyState>このブラウザーに該当する予約データがありません。</EmptyState>
+          <EmptyState>
+            このブラウザーに該当する予約がありません。予約表で日付と車両を確認してください。
+          </EmptyState>
         </Panel>
       </div>
     );
@@ -55,6 +58,9 @@ function ReservationContent({
   const [mode, setMode] = useState<"details" | "edit" | "cancel" | "record">(
     openRecord ? "record" : "details",
   );
+  const [cancelled, setCancelled] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const recordButton = useRef<HTMLButtonElement>(null);
   if (!data || !now) return <Loading />;
 
   const status = getReservationStatus(reservation, data.trips, now);
@@ -62,18 +68,31 @@ function ReservationContent({
   const canChange = reservation.status === "active" && !trip;
   const canRecord = canChange && reservation.start <= now;
 
+  function closeMode(focus?: RefObject<HTMLButtonElement | null>) {
+    setMode("details");
+    if (focus) requestAnimationFrame(() => focus.current?.focus());
+  }
+
   function cancelReservation() {
-    if (!data || !canChange) return;
+    if (!data || !canChange) return false;
     const reservations = data.reservations.map((entry) =>
       entry.id === reservation.id ? { ...entry, status: "cancelled" as const } : entry,
     );
-    if (commit({ ...data, reservations })) setMode("details");
+    if (!commit({ ...data, reservations })) return false;
+    closeMode();
+    setCancelled(true);
+    return true;
   }
 
   return (
     <div className="stack">
       <BackLink href="/">予約表へ戻る</BackLink>
       <PageHeading title={reservation.purpose} description={vehicle.name} />
+      {cancelled && (
+        <p className="notice notice-success" role="status">
+          予約を取り消しました。
+        </p>
+      )}
       <Panel>
         <div className="section-heading">
           <h2>予約の詳細</h2>
@@ -83,7 +102,9 @@ function ReservationContent({
           <div>
             <dt>車両</dt>
             <dd>
-              <Link href={recordPath("vehicles", vehicle.id)}>{vehicle.name}</Link>
+              <Link className="detail-link" href={recordPath("vehicles", vehicle.id)}>
+                {vehicle.name}
+              </Link>
             </dd>
           </div>
           <div>
@@ -103,7 +124,7 @@ function ReservationContent({
             <dd>{reservation.destination || "—"}</dd>
           </div>
         </dl>
-        {(trip || (canChange && mode === "details")) && (
+        {(trip || (canChange && (mode === "details" || mode === "cancel"))) && (
           <div className="form-actions">
             {trip ? (
               <Link className="button button-primary" href={recordPath("trips", trip.id)}>
@@ -114,6 +135,7 @@ function ReservationContent({
                 <button
                   className="button button-secondary"
                   type="button"
+                  aria-haspopup="dialog"
                   onClick={() => setMode("cancel")}
                 >
                   予約を取り消す
@@ -121,6 +143,7 @@ function ReservationContent({
                 <button
                   className="button button-secondary"
                   type="button"
+                  ref={editButton}
                   onClick={() => setMode("edit")}
                 >
                   <Icon name="edit" size={17} />
@@ -130,6 +153,7 @@ function ReservationContent({
                   <button
                     className="button button-primary"
                     type="button"
+                    ref={recordButton}
                     onClick={() => setMode("record")}
                   >
                     <Icon name="note" size={18} />
@@ -148,39 +172,31 @@ function ReservationContent({
           vehicles={data.vehicles.filter(
             (entry) => entry.status === "active" || entry.id === vehicle.id,
           )}
-          onClose={() => setMode("details")}
+          onClose={() => closeMode(editButton)}
         />
       )}
       {canChange && mode === "cancel" && (
-        <Panel className="stack">
-          <h2>この予約を取り消しますか？</h2>
-          <p>この時間帯が空き、予約履歴には取消済みと表示されます。</p>
-          <div className="form-actions">
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => setMode("details")}
-            >
-              戻る
-            </button>
-            <button className="button button-danger" type="button" onClick={cancelReservation}>
-              取り消す
-            </button>
-          </div>
-        </Panel>
+        <ConfirmDialog
+          title="この予約を取り消しますか？"
+          confirmLabel="取り消す"
+          onConfirm={cancelReservation}
+          onCancel={() => closeMode()}
+        >
+          <p>この時間帯が空き、予約表には取消済みと表示されます。</p>
+        </ConfirmDialog>
       )}
       {canRecord && mode === "record" && (
         <TripForm
           reservation={reservation}
           vehicle={vehicle}
           now={now}
-          onClose={() => setMode("details")}
+          onClose={() => closeMode(recordButton)}
         />
       )}
       {!canRecord && canChange && mode === "record" && (
         <Panel>
           <EmptyState>
-            出発時刻以降に走行を入力できます。
+            <p>出発日時になると走行を記録できます。</p>
             <button
               className="button button-secondary"
               type="button"

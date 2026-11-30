@@ -62,7 +62,7 @@ export function ReservationBoard() {
       <Panel className="schedule-panel">
         <div className="section-heading calendar-toolbar">
           <div>
-            <h2 className="numeric">
+            <h2 className="numeric" aria-live="polite">
               {view === "week"
                 ? `${dayLabel(week.start)} ～ ${dayLabel(week.end)}`
                 : dayLabel(date)}
@@ -111,6 +111,11 @@ export function ReservationBoard() {
               onChange={(event) => setVehicleFilter(event.target.value)}
             >
               <option value="">すべての車両</option>
+              {vehicleFilter && !vehicles.length && (
+                <option value={vehicleFilter} disabled>
+                  選択した車両はありません
+                </option>
+              )}
               {data.vehicles.map((vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
                   {vehicle.name}
@@ -118,7 +123,11 @@ export function ReservationBoard() {
               ))}
             </select>
           </label>
-          <p className="muted">「予約」を選ぶと、その日付と車両で予約できます。</p>
+          {view === "week" && (
+            <p className="muted">
+              週の予定は横にスクロールして確認できます。「日」で1日の予定を表示します。
+            </p>
+          )}
         </div>
         {vehicles.length ? (
           <div
@@ -209,10 +218,25 @@ export function ReservationBoard() {
           </div>
         ) : (
           <EmptyState>
-            <p>まだ車両がありません。</p>
-            <Link className="button button-secondary" href="/vehicles">
-              車両一覧へ
-            </Link>
+            {data.vehicles.length ? (
+              <>
+                <p>選択していた車両が現在のデータにありません。</p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => setVehicleFilter("")}
+                >
+                  すべての車両を表示
+                </button>
+              </>
+            ) : (
+              <>
+                <p>車両が登録されていません。車両を登録すると予約表に表示されます。</p>
+                <Link className="button button-secondary" href="/vehicles">
+                  車両一覧へ
+                </Link>
+              </>
+            )}
           </EmptyState>
         )}
       </Panel>
@@ -223,7 +247,7 @@ export function ReservationBoard() {
               <Icon name="clock" size={22} />
               走行未記録の返却 <span className="count-badge">{unrecorded.length}件</span>
             </h2>
-            <p className="muted">返却予定時刻を過ぎた予約の走行を記録します。</p>
+            <p className="muted">全車両のうち、返却予定時刻を過ぎて走行記録がない予約です。</p>
           </div>
         </div>
         {unrecorded.length ? (
@@ -232,8 +256,9 @@ export function ReservationBoard() {
               <li key={reservation.id}>
                 <div>
                   <strong>
-                    {data.vehicles.find(({ id }) => id === reservation.vehicleId)?.name} ·{" "}
-                    {reservation.purpose}
+                    {data.vehicles.find(({ id }) => id === reservation.vehicleId)?.name ??
+                      "車両情報なし"}{" "}
+                    · {reservation.purpose}
                   </strong>
                   <p className="muted">
                     {formatDateTime(reservation.end)} 返却予定 · {reservation.person}

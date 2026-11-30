@@ -1,4 +1,4 @@
-import { isDateTime } from "./dates";
+import { isDateTime, toJstDateTime } from "./dates";
 import { findConflict } from "./reservations";
 import { createSeed } from "./seed";
 import { validateTrip } from "./trips";
@@ -8,6 +8,13 @@ import { isIdentifier, validateVehicle } from "./vehicles";
 export const STORAGE_KEY = "company-car-log:v1";
 
 type DataStorage = Pick<Storage, "getItem" | "setItem">;
+
+type LoadedData = {
+  data: Dataset;
+  notice: string | null;
+  serialized: string;
+  readOnly: boolean;
+};
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -64,7 +71,13 @@ export function stringifyBackup(data: Dataset): string {
   return JSON.stringify(data, null, 2);
 }
 
-export function parseBackup(contents: string): Dataset {
+export function parseBackup(contents: string, current = new Date()): Dataset {
+  return parseDataset(contents, toJstDateTime(current));
+}
+
+function parseDataset(contents: string, latestReturn?: string): Dataset {
+  if (!contents.trim()) throw new Error("バックアップのファイルが空です。");
+
   let value: unknown;
   try {
     value = JSON.parse(contents.trim());
@@ -127,6 +140,11 @@ export function parseBackup(contents: string): Dataset {
 
     const error = validateTrip(trip, reservation);
     if (error) throw new Error(`バックアップの走行記録が無効です。${error}`);
+    if (latestReturn !== undefined && trip.returnedAt > latestReturn) {
+      throw new Error(
+        "バックアップに現在より後の帰着日時があります。端末の日時を確認してください。",
+      );
+    }
     tripIds.add(trip.id);
     recordedReservationIds.add(trip.reservationId);
   }
@@ -134,27 +152,29 @@ export function parseBackup(contents: string): Dataset {
   return { version: 1, vehicles, reservations, trips };
 }
 
-export function saveData(storage: Pick<DataStorage, "setItem">, data: Dataset): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(data));
+export function saveData(storage: Pick<DataStorage, "setItem">, data: Dataset): string {
+  const serialized = JSON.stringify(data);
+  storage.setItem(STORAGE_KEY, serialized);
+  return serialized;
 }
 
-export function loadData(
-  storage: DataStorage,
-  current: Date,
-): { data: Dataset; notice: string | null } {
+export function loadData(storage: DataStorage, current: Date): LoadedData {
   const saved = storage.getItem(STORAGE_KEY);
   if (saved === null) {
     const data = createSeed(current);
-    saveData(storage, data);
-    return { data, notice: null };
+    return { data, notice: null, serialized: saveData(storage, data), readOnly: false };
   }
 
   try {
-    return { data: parseBackup(saved), notice: null };
+    // A device clock change can make a previously recorded return look like a future trip.
+    return { data: parseDataset(saved), notice: null, serialized: saved, readOnly: false };
   } catch {
     return {
       data: createSeed(current),
-      notice: "保存データを読み込めなかったため、デモデータを表示しています。",
+      notice:
+        "保存データを読み込めなかったため、デモデータを表示しています。元のデータは「バックアップ」画面から取り出せます。",
+      serialized: saved,
+      readOnly: true,
     };
   }
 }

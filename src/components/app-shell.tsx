@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useApp } from "./app-context";
-import { Icon, Loading } from "./ui";
+import { Icon } from "./ui";
 
 const destinations = [
   { href: "/", label: "予約表", icon: "calendar" },
@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [menuOnRoute, setMenuOnRoute] = useState<string | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const { notice, dismissNotice } = useApp();
   const menuOpen = menuOnRoute === pathname;
 
@@ -36,6 +37,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     return () => window.clearTimeout(timer);
   }, []);
+
+  function closeMenuWithEscape(event: KeyboardEvent<HTMLElement>) {
+    if (!menuOpen || event.key !== "Escape") return;
+    event.preventDefault();
+    setMenuOnRoute(null);
+    menuButton.current?.focus();
+  }
 
   function navLinks(items: typeof destinations | (typeof destinations)[number][]) {
     return items.map(({ href, label, icon }) => (
@@ -89,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <span className="demo-label">デモ</span>
       </header>
-      <main className="app-main" id="main">
+      <main className="app-main" id="main" tabIndex={-1}>
         {notice && (
           <div className="notice notice-warning app-notice" role="status">
             <span>
@@ -106,25 +114,30 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <Suspense fallback={<Loading />}>{children}</Suspense>
+        {children}
       </main>
-      {menuOpen && (
-        <nav id="mobile-more" className="mobile-more" aria-label="データと情報">
-          {navLinks(destinations.slice(3))}
-        </nav>
-      )}
-      <nav className="tab-bar" aria-label="主要画面">
+      <nav className="tab-bar" aria-label="主要画面" onKeyDown={closeMenuWithEscape}>
         {navLinks(destinations.slice(0, 3))}
         <button
           type="button"
           className="nav-link"
+          ref={menuButton}
           aria-expanded={menuOpen}
-          aria-controls={menuOpen ? "mobile-more" : undefined}
+          aria-controls="mobile-more"
           onClick={() => setMenuOnRoute(menuOpen ? null : pathname)}
         >
           <Icon name="more" size={20} />
           <span>その他</span>
         </button>
+      </nav>
+      <nav
+        id="mobile-more"
+        className="mobile-more"
+        aria-label="データと情報"
+        hidden={!menuOpen}
+        onKeyDown={closeMenuWithEscape}
+      >
+        {navLinks(destinations.slice(3))}
       </nav>
     </div>
   );

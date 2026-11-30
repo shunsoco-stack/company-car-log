@@ -6,7 +6,7 @@ require.extensions[".ts"] = (module, filename) => {
   const source = readFileSync(filename, "utf8");
   const { outputText } = ts.transpileModule(source, {
     fileName: filename,
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017 },
   });
   module._compile(outputText, filename);
 };

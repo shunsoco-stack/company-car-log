@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "@/components/app-context";
 import { Badge, Panel } from "@/components/ui";
 import { isDateTime } from "@/lib/dates";
@@ -33,7 +33,9 @@ export function TripForm({ reservation, vehicle, now, onClose }: TripFormProps) 
   const { data, commit } = useApp();
   const router = useRouter();
   const [returnedAt, setReturnedAt] = useState(reservation.end < now ? reservation.end : now);
-  const [departure, setDeparture] = useState(String(vehicle.odometer));
+  const [departure, setDeparture] = useState(() =>
+    String(previousReturnOdometer(data?.trips ?? [], vehicle.id, returnedAt) ?? vehicle.odometer),
+  );
   const [returned, setReturned] = useState("");
   const [refueled, setRefueled] = useState(false);
   const [liters, setLiters] = useState("");
@@ -42,6 +44,12 @@ export function TripForm({ reservation, vehicle, now, onClose }: TripFormProps) 
   const [comment, setComment] = useState("");
   const [confirmedKey, setConfirmedKey] = useState("");
   const [error, setError] = useState("");
+  const submittedSuccessfully = useRef(false);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    formHeading.current?.focus();
+  }, []);
 
   if (!data) return null;
 
@@ -75,6 +83,7 @@ export function TripForm({ reservation, vehicle, now, onClose }: TripFormProps) 
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittedSuccessfully.current) return;
     if (!data || !draft) {
       setError("メーターは 0 以上の整数で入力してください。");
       return;
@@ -91,14 +100,21 @@ export function TripForm({ reservation, vehicle, now, onClose }: TripFormProps) 
       return;
     }
 
-    if (commit(result.data)) router.push(recordPath("trips", trip.id));
+    if (!commit(result.data)) {
+      setError("走行記録を保存できませんでした。ページ上部のお知らせを確認してください。");
+      return;
+    }
+    submittedSuccessfully.current = true;
+    router.push(recordPath("trips", trip.id));
   }
 
   return (
     <Panel id="record-form">
       <div className="section-heading">
         <div>
-          <h2>走行を記録する</h2>
+          <h2 ref={formHeading} tabIndex={-1}>
+            走行を記録する
+          </h2>
           <p className="muted">
             {vehicle.name} · {reservation.person}
           </p>
@@ -136,7 +152,7 @@ export function TripForm({ reservation, vehicle, now, onClose }: TripFormProps) 
             onChange={(event) => setReturned(event.target.value)}
           />
         </label>
-        <dl className="detail-grid record-summary field-wide">
+        <dl className="detail-grid record-summary field-wide" aria-live="polite">
           <div>
             <dt>前回の帰着メーター</dt>
             <dd className="numeric">

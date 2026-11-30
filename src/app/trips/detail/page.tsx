@@ -1,5 +1,11 @@
+import { Suspense } from "react";
+import { Loading } from "@/components/ui";
 import { TripDetail } from "@/components/trips/trip-detail";
 
 export default function Page() {
-  return <TripDetail />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <TripDetail />
+    </Suspense>
+  );
 }

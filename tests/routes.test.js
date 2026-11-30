@@ -10,10 +10,7 @@ test("通常の車両IDはパスにそのまま載せる", () => {
 });
 
 test("local-record は詳細シェルのクエリ経由で開く", () => {
-  assert.equal(
-    recordPath("vehicles", localRecordPlaceholder),
-    "/vehicles/detail?id=local-record",
-  );
+  assert.equal(recordPath("vehicles", localRecordPlaceholder), "/vehicles/detail?id=local-record");
   assert.equal(
     recordPath("reservations", localRecordPlaceholder),
     "/reservations/detail?id=local-record",
