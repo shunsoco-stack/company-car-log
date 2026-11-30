@@ -27,6 +27,7 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
   const [form, setForm] = useState<VehicleFields>(
     vehicle ? { ...vehicle, odometer: String(vehicle.odometer) } : initialValues,
   );
+  const [openedOdometer] = useState(vehicle?.odometer);
   const [error, setError] = useState("");
 
   function change(field: keyof VehicleFields, value: string) {
@@ -43,7 +44,18 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
       fuel: form.fuel.trim(),
       inspectionDate: form.inspectionDate,
       status: form.status as VehicleStatus,
-      odometer: /^\d+$/.test(form.odometer) ? Number(form.odometer) : NaN,
+      odometer: (() => {
+        const parsed = /^\d+$/.test(form.odometer) ? Number(form.odometer) : NaN;
+        if (
+          vehicle &&
+          openedOdometer !== undefined &&
+          form.odometer === String(openedOdometer) &&
+          vehicle.odometer !== openedOdometer
+        ) {
+          return vehicle.odometer;
+        }
+        return parsed;
+      })(),
     };
     const validationError = validateVehicle(submitted);
     if (validationError) {

@@ -11,6 +11,7 @@ export function recordPath(kind: RecordKind, id: string, query: Record<string, s
   const useShell =
     process.env.NEXT_PUBLIC_STATIC_EXPORT === "1" ||
     id === "detail" ||
+    id === localRecordPlaceholder ||
     (kind === "reservations" && id === "new");
 
   if (useShell) parameters.set("id", id);
