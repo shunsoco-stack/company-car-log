@@ -2,6 +2,7 @@
 
 :root {
   --line: #d5e0d8;
+  --control-line: #788a81;
   --muted: #5b6f66;
   --accent: #17372b;
   --paper: #ffffff;
@@ -23,6 +24,16 @@ a {
   text-decoration: none;
 }
 
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+main,
+.app-main :focus-visible {
+  scroll-margin-block: 70px 80px;
+}
+
 button,
 .button,
 a,
@@ -35,10 +46,13 @@ textarea {
 .skip-link {
   position: absolute;
   left: 12px;
-  top: -48px;
+  top: -64px;
   z-index: 80;
   background: var(--accent);
   color: #fff;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: 8px;
 }
@@ -70,6 +84,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -127,6 +142,7 @@ textarea {
   flex-direction: column;
   gap: 2px;
   min-height: 44px;
+  min-width: 44px;
   padding: 6px 8px;
   border: 0;
   background: transparent;
@@ -206,6 +222,7 @@ textarea {
   z-index: 26;
   display: grid;
   min-width: 200px;
+  max-width: calc(100% - 24px);
   padding: 8px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -228,8 +245,17 @@ textarea {
   margin-bottom: 16px;
 }
 
+.app-notice span {
+  overflow-wrap: anywhere;
+}
+
+.app-notice .icon-button {
+  flex: none;
+}
+
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -239,6 +265,11 @@ textarea {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+}
+
+.page-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .page-heading h1 {
@@ -264,6 +295,7 @@ textarea {
 }
 
 .panel {
+  min-width: 0;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -280,21 +312,34 @@ textarea {
   margin-bottom: 14px;
 }
 
+.panel > h2,
 .section-heading h2 {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 1.05rem;
+  font-weight: 700;
 }
 
-.button,
-button.button {
+.section-heading h2 {
+  margin-block-end: 4px;
+}
+
+.section-heading h2 svg {
+  display: inline-block;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
   padding: 8px 14px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   background: var(--paper);
   color: var(--foreground);
   font: inherit;
@@ -333,7 +378,7 @@ button:disabled {
   height: 44px;
   padding: 0;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   background: var(--paper);
   color: var(--foreground);
   cursor: pointer;
@@ -341,19 +386,27 @@ button:disabled {
 
 .button-group {
   display: inline-flex;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 10px;
   overflow: hidden;
 }
 
 .button-group button {
   min-height: 44px;
+  min-width: 44px;
   padding: 0 14px;
   border: 0;
   background: var(--paper);
   color: var(--foreground);
   font: inherit;
   cursor: pointer;
+}
+
+.button-group button:focus-visible,
+.table-scroll a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 4px white;
 }
 
 .button-group button[aria-pressed="true"] {
@@ -372,6 +425,7 @@ button:disabled {
 
 .form-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -379,6 +433,8 @@ button:disabled {
 .compact-field,
 .choice-control {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 6px;
   font-size: 13px;
 }
@@ -391,12 +447,72 @@ button:disabled {
 .choice-control input,
 .choice-control select {
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 10px;
   background: #fff;
   color: inherit;
+}
+
+.field input,
+.field select,
+.field textarea,
+.compact-field input,
+.compact-field select {
+  font-size: 16px;
+}
+
+.compact-field {
+  max-width: 100%;
+}
+
+.choice-control {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.choice-control input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(32rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  border: 1px solid var(--control-line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(13 30 23 / 55%);
+}
+
+.confirm-dialog h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.confirm-dialog .form-actions {
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .field-wide,
@@ -419,9 +535,15 @@ button:disabled {
   gap: 8px;
 }
 
+.schedule-tools {
+  margin-block-end: 12px;
+}
+
 .table-scroll,
 .schedule-scroll {
   overflow-x: auto;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
   margin-inline: -4px;
   padding-bottom: 4px;
@@ -435,7 +557,12 @@ button:disabled {
 }
 
 .schedule-table.schedule-view-day {
-  min-width: 360px;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.schedule-view-day th:first-child {
+  width: min(40%, 120px);
 }
 
 .schedule-table th,
@@ -456,7 +583,33 @@ button:disabled {
   background: #f3f7f4;
 }
 
-.schedule-cell {
+.schedule-table th[scope="row"] {
+  white-space: normal;
+}
+
+.schedule-table th .muted,
+.schedule-reservation .muted {
+  display: block;
+}
+
+.schedule-table th[scope="row"] a,
+.detail-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.schedule-table th[scope="row"],
+.schedule-reservation,
+.data-table th,
+.data-table td {
+  overflow-wrap: anywhere;
+}
+
+.schedule-view-week .schedule-cell {
   min-width: 110px;
 }
 
@@ -504,12 +657,14 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  min-width: 44px;
   color: var(--accent);
   font-size: 13px;
   font-weight: 650;
 }
 
 .today-label {
+  margin-inline-start: 4px;
   color: var(--accent);
 }
 
@@ -559,6 +714,7 @@ button:disabled {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: #f3f7f4;
+  overflow-wrap: anywhere;
 }
 
 .notice-warning {
@@ -599,6 +755,11 @@ button:disabled {
   list-style: none;
 }
 
+.empty-state p + .button,
+.empty-state p + p {
+  margin-block-start: 8px;
+}
+
 .empty-state,
 .loading-state {
   color: var(--muted);
@@ -608,7 +769,9 @@ button:disabled {
 
 .detail-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 
 .detail-grid dt {
@@ -619,6 +782,10 @@ button:disabled {
 
 .detail-grid dd {
   margin: 0;
+}
+
+.detail-grid + .form-actions {
+  margin-block-start: 14px;
 }
 
 .backup-counts,
@@ -636,6 +803,21 @@ button:disabled {
 
 .preserve-text {
   white-space: pre-wrap;
+}
+
+.activity-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.activity-list li > div {
+  min-width: 0;
 }
 
 @media (min-width: 840px) {

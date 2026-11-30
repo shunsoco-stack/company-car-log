@@ -1,17 +1,20 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useApp } from "@/components/app-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Icon, Loading, PageHeading, Panel } from "@/components/ui";
 import { parseBackup, stringifyBackup } from "@/lib/storage";
 import type { Dataset } from "@/lib/types";
 import { downloadFile } from "./download-file";
 
 export function BackupScreen() {
-  const { data, now, commit, reset } = useApp();
+  const { data, now, restore, reset, unreadableContents } = useApp();
   const [pending, setPending] = useState<{ data: Dataset; filename: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [reading, setReading] = useState(false);
+  const readingFile = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   if (!data || !now) return <Loading />;
@@ -19,37 +22,42 @@ export function BackupScreen() {
   async function readBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || readingFile.current) return;
+    readingFile.current = true;
     setPending(null);
     setConfirmReset(false);
     setMessage(null);
     setReading(true);
     try {
-      const contents = await file.text();
+      const contents = await file.text().catch(() => {
+        throw new Error(
+          "ファイルを読み込めませんでした。書き出した JSON ファイルを選び直してください。",
+        );
+      });
       setPending({ data: parseBackup(contents), filename: file.name });
     } catch (error) {
       setMessage({
         tone: "error",
-        text:
-          error instanceof Error && !(error instanceof DOMException)
-            ? error.message
-            : "ファイルを読み込めませんでした。",
+        text: error instanceof Error ? error.message : "バックアップを確認できませんでした。",
       });
     } finally {
+      readingFile.current = false;
       setReading(false);
     }
   }
 
   function restoreBackup() {
-    if (!pending || !commit(pending.data)) return;
+    if (!pending || !restore(pending.data)) return false;
     setPending(null);
     setMessage({ tone: "success", text: "バックアップを復元しました。" });
+    return true;
   }
 
   function restoreDemo() {
-    if (!reset()) return;
+    if (!reset()) return false;
     setConfirmReset(false);
     setMessage({ tone: "success", text: "デモデータに戻しました。" });
+    return true;
   }
 
   return (
@@ -66,6 +74,27 @@ export function BackupScreen() {
           {message.text}
         </p>
       )}
+      {unreadableContents !== null && (
+        <Panel className="stack utility-panel">
+          <h2>読み込めなかった保存データ</h2>
+          <p>ブラウザーに残っている元のデータをファイルに保存できます。</p>
+          <div>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() =>
+                downloadFile(
+                  unreadableContents,
+                  "company-car-log-recovery.json",
+                  "application/json;charset=utf-8",
+                )
+              }
+            >
+              元のデータをダウンロード
+            </button>
+          </div>
+        </Panel>
+      )}
       <Panel className="stack utility-panel">
         <div className="section-heading">
           <div>
@@ -73,7 +102,11 @@ export function BackupScreen() {
               <Icon name="download" />
               データを書き出す
             </h2>
-            <p className="muted">車両、予約、走行記録を1つの JSON ファイルとして保存します。</p>
+            <p className="muted">
+              {unreadableContents === null
+                ? "車両、予約、走行記録を1つの JSON ファイルとして保存します。"
+                : "現在のデモデータを JSON ファイルとして保存します。"}
+            </p>
           </div>
         </div>
         <dl className="detail-grid backup-counts">
@@ -119,6 +152,7 @@ export function BackupScreen() {
         </div>
         <label className="button button-secondary file-picker">
           <input
+            ref={fileInput}
             className="visually-hidden"
             type="file"
             accept=".json,application/json"
@@ -129,25 +163,22 @@ export function BackupScreen() {
         </label>
         {reading && <p role="status">ファイルを確認しています…</p>}
         {pending && (
-          <div className="notice notice-warning stack">
+          <ConfirmDialog
+            title="バックアップで上書きしますか？"
+            confirmLabel="上書きして復元"
+            onConfirm={restoreBackup}
+            onCancel={() => {
+              setPending(null);
+              fileInput.current?.focus();
+            }}
+          >
             <strong>{pending.filename}</strong>
             <p>
-              車両 {pending.data.vehicles.length} 台、予約 {pending.data.reservations.length}{" "}
-              件、走行記録 {pending.data.trips.length} 件で現在のデータを上書きします。
+              このファイルの車両 {pending.data.vehicles.length} 台、予約{" "}
+              {pending.data.reservations.length} 件、走行記録 {pending.data.trips.length} 件で
+              現在のデータを置き換えます。
             </p>
-            <div className="form-actions">
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => setPending(null)}
-              >
-                やめる
-              </button>
-              <button className="button button-primary" type="button" onClick={restoreBackup}>
-                上書きして復元
-              </button>
-            </div>
-          </div>
+          </ConfirmDialog>
         )}
       </Panel>
       <Panel className="stack utility-panel">
@@ -157,37 +188,29 @@ export function BackupScreen() {
             <p className="muted">現在のデータを削除し、今日を基準にデモデータを作り直します。</p>
           </div>
         </div>
-        {confirmReset ? (
-          <div className="notice notice-warning stack">
+        <div>
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={reading}
+            onClick={() => {
+              setPending(null);
+              setMessage(null);
+              setConfirmReset(true);
+            }}
+          >
+            デモデータに戻す
+          </button>
+        </div>
+        {confirmReset && (
+          <ConfirmDialog
+            title="デモデータに戻しますか？"
+            confirmLabel="デモデータで上書き"
+            onConfirm={restoreDemo}
+            onCancel={() => setConfirmReset(false)}
+          >
             <p>現在の車両、予約、走行記録をデモデータで置き換えます。</p>
-            <div className="form-actions">
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => setConfirmReset(false)}
-              >
-                やめる
-              </button>
-              <button className="button button-danger" type="button" onClick={restoreDemo}>
-                デモデータで上書き
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={reading}
-              onClick={() => {
-                setPending(null);
-                setMessage(null);
-                setConfirmReset(true);
-              }}
-            >
-              デモデータに戻す
-            </button>
-          </div>
+          </ConfirmDialog>
         )}
       </Panel>
     </div>

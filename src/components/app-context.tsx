@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toJstDateTime } from "@/lib/dates";
 import { createSeed } from "@/lib/seed";
 import { loadData, saveData, STORAGE_KEY } from "@/lib/storage";
@@ -10,7 +10,9 @@ type AppState = {
   data: Dataset | null;
   now: string | null;
   notice: string | null;
+  unreadableContents: string | null;
   commit: (next: Dataset) => boolean;
+  restore: (next: Dataset) => boolean;
   reset: () => boolean;
   dismissNotice: () => void;
 };
@@ -18,7 +20,9 @@ type AppState = {
 const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Dataset | null>(null);
+  const [loaded, setLoaded] = useState<ReturnType<typeof loadData> | null>(null);
+  const [fallback, setFallback] = useState<Dataset | null>(null);
+  const currentLoad = useRef<ReturnType<typeof loadData> | null>(null);
   const [now, setNow] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -29,11 +33,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       try {
         const loaded = loadData(window.localStorage, current);
-        setData(loaded.data);
+        currentLoad.current = loaded;
+        setLoaded(loaded);
+        setFallback(null);
         setNotice(loaded.notice);
       } catch {
-        setData(createSeed(current));
-        setNotice("ブラウザーの保存領域にアクセスできません。デモデータを表示しています。");
+        currentLoad.current = null;
+        setLoaded(null);
+        setFallback(createSeed(current));
+        setNotice(
+          "ブラウザーの保存領域にアクセスできません。サイトデータの保存設定を確認してください。",
+        );
       }
     }
 
@@ -58,10 +68,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  function commit(next: Dataset) {
+  function commit(next: Dataset, replace = false) {
+    if (!loaded || (loaded.readOnly && !replace)) {
+      setNotice(
+        loaded
+          ? "保存データを保護しています。「バックアップ」画面で復元するか、デモデータに戻してください。"
+          : "ブラウザーに保存できません。サイトデータの保存設定を確認して、ページを開き直してください。",
+      );
+      return false;
+    }
+
     try {
-      saveData(window.localStorage, next);
-      setData(next);
+      const storage = window.localStorage;
+      if (currentLoad.current !== loaded || storage.getItem(STORAGE_KEY) !== loaded.serialized) {
+        setNotice("保存データが更新されました。画面の内容を確認し、もう一度操作してください。");
+        return false;
+      }
+
+      const updated = {
+        data: next,
+        notice: null,
+        serialized: saveData(storage, next),
+        readOnly: false,
+      };
+      currentLoad.current = updated;
+      setLoaded(updated);
+      setNotice(null);
       return true;
     } catch {
       setNotice("データを保存できませんでした。ブラウザーの保存設定と空き容量を確認してください。");
@@ -72,11 +104,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider
       value={{
-        data,
+        data: loaded?.data ?? fallback,
         now,
         notice,
+        unreadableContents: loaded?.readOnly ? loaded.serialized : null,
         commit,
-        reset: () => commit(createSeed(new Date())),
+        restore: (next) => commit(next, true),
+        reset: () => commit(createSeed(new Date()), true),
         dismissNotice: () => setNotice(null),
       }}
     >

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { EmptyState, Icon, Loading, PageHeading, Panel } from "@/components/ui";
 import type { Vehicle } from "@/lib/types";
-import { vehicleStatuses } from "@/lib/vehicles";
+import { filterVehicles, vehicleStatuses } from "@/lib/vehicles";
 import { VehicleCard } from "./vehicle-card";
 import { VehicleForm } from "./vehicle-form";
 import styles from "./vehicles-screen.module.css";
@@ -13,19 +13,30 @@ export function VehiclesScreen() {
   const { data, commit } = useApp();
   const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
   const [savedName, setSavedName] = useState("");
+  const addButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   if (!data) return <Loading />;
 
-  const vehicles = status
-    ? data.vehicles.filter((vehicle) => vehicle.status === status)
-    : data.vehicles;
+  const vehicles = filterVehicles(data.vehicles, status, query);
+
+  function clearFilters() {
+    setStatus("");
+    setQuery("");
+  }
+
+  function closeForm() {
+    setAdding(false);
+    addButton.current?.focus();
+  }
 
   function addVehicle(vehicle: Vehicle) {
     if (!data || !commit({ ...data, vehicles: [...data.vehicles, vehicle] })) return false;
-    setStatus("");
+    clearFilters();
     setSavedName(vehicle.name);
-    setAdding(false);
+    closeForm();
     return true;
   }
 
@@ -38,8 +49,9 @@ export function VehiclesScreen() {
           <button
             type="button"
             className="button button-primary"
+            ref={addButton}
             aria-expanded={adding}
-            aria-controls={adding ? "vehicle-add" : undefined}
+            aria-controls="vehicle-add"
             onClick={() => {
               setSavedName("");
               setAdding((previous) => !previous);
@@ -49,19 +61,30 @@ export function VehiclesScreen() {
           </button>
         }
       />
-      {adding && (
-        <Panel id="vehicle-add" className="stack">
-          <h2>車両の登録</h2>
-          <VehicleForm onSave={addVehicle} onCancel={() => setAdding(false)} />
-        </Panel>
-      )}
+      <div id="vehicle-add" hidden={!adding}>
+        {adding && (
+          <Panel className="stack">
+            <h2>車両の登録</h2>
+            <VehicleForm onSave={addVehicle} onCancel={closeForm} />
+          </Panel>
+        )}
+      </div>
       {savedName && (
         <p className="notice notice-success" role="status">
           {savedName}を登録しました。
         </p>
       )}
       <div className={styles.filters}>
-        <p className="muted">{vehicles.length} 台</p>
+        <label className="field">
+          <span>車両を検索</span>
+          <input
+            ref={searchInput}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="呼び名・区分・燃料"
+          />
+        </label>
         <label className="field">
           <span>車両の状態</span>
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -74,6 +97,9 @@ export function VehiclesScreen() {
           </select>
         </label>
       </div>
+      <p className="muted" role="status">
+        {vehicles.length} 台
+      </p>
       {vehicles.length > 0 ? (
         <div className={styles.grid}>
           {vehicles.map((vehicle) => (
@@ -83,7 +109,23 @@ export function VehiclesScreen() {
       ) : (
         <Panel>
           <EmptyState>
-            {status ? "選択した状態の車両はありません。" : "登録されている車両はありません。"}
+            {data.vehicles.length ? (
+              <>
+                <p>検索条件に一致する車両がありません。</p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => {
+                    clearFilters();
+                    searchInput.current?.focus();
+                  }}
+                >
+                  検索条件をクリア
+                </button>
+              </>
+            ) : (
+              <p>登録されている車両がありません。「車両を追加」から登録できます。</p>
+            )}
           </EmptyState>
         </Panel>
       )}

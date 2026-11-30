@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { downloadFile } from "@/components/backup/download-file";
 import { EmptyState, Icon, Loading, PageHeading, Panel } from "@/components/ui";
@@ -28,6 +28,7 @@ function StatsContent({ data, today }: { data: Dataset; today: string }) {
   const [period, setPeriod] = useState<(typeof periods)[number]["id"]>("month");
   const [group, setGroup] = useState<(typeof groups)[number]["id"]>("vehicle");
   const [customRange, setCustomRange] = useState(() => weekRange(today));
+  const rangeError = useId();
   const range =
     period === "week" ? weekRange(today) : period === "month" ? monthRange(today) : customRange;
   const { start, end } = range;
@@ -110,6 +111,8 @@ function StatsContent({ data, today }: { data: Dataset; today: string }) {
               <span>開始日</span>
               <input
                 type="date"
+                aria-invalid={!isDate(customRange.start)}
+                aria-describedby={!validRange ? rangeError : undefined}
                 value={customRange.start}
                 onChange={(event) => setCustomRange({ ...customRange, start: event.target.value })}
               />
@@ -118,12 +121,14 @@ function StatsContent({ data, today }: { data: Dataset; today: string }) {
               <span>終了日</span>
               <input
                 type="date"
+                aria-invalid={!isDate(customRange.end) || (isDate(start) && end < start)}
+                aria-describedby={!validRange ? rangeError : undefined}
                 value={customRange.end}
                 onChange={(event) => setCustomRange({ ...customRange, end: event.target.value })}
               />
             </label>
             {!validRange && (
-              <p className="field-wide notice notice-error" role="alert">
+              <p className="field-wide notice notice-error" role="alert" id={rangeError}>
                 開始日と終了日を入力し、終了日は開始日以降にしてください。
               </p>
             )}
@@ -193,7 +198,9 @@ function StatsContent({ data, today }: { data: Dataset; today: string }) {
                 </table>
               </div>
             ) : (
-              <EmptyState>この期間の走行記録はありません。</EmptyState>
+              <EmptyState>
+                この期間の走行記録はありません。集計期間を変更して確認してください。
+              </EmptyState>
             )}
           </Panel>
         </>

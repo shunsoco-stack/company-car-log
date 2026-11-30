@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, EmptyState, Panel } from "@/components/ui";
 import { useApp } from "@/components/app-context";
 import { addMinutes, isDate, isDateTime } from "@/lib/dates";
@@ -52,6 +52,13 @@ export function ReservationForm({ vehicles, initial, reservation, onClose }: Res
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [error, setError] = useState("");
+  const submittedSuccessfully = useRef(false);
+  const editHeading = useRef<HTMLHeadingElement>(null);
+  const isEditing = reservation !== undefined;
+
+  useEffect(() => {
+    if (isEditing) editHeading.current?.focus();
+  }, [isEditing]);
 
   function change(field: keyof ReservationFields, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -60,7 +67,7 @@ export function ReservationForm({ vehicles, initial, reservation, onClose }: Res
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!data) return;
+    if (!data || submittedSuccessfully.current) return;
 
     if (reservation) {
       const current = data.reservations.find(({ id }) => id === reservation.id);
@@ -91,7 +98,11 @@ export function ReservationForm({ vehicles, initial, reservation, onClose }: Res
       ? data.reservations.map((entry) => (entry.id === saved.id ? saved : entry))
       : [...data.reservations, saved];
 
-    if (!commit({ ...data, reservations })) return;
+    if (!commit({ ...data, reservations })) {
+      setError("予約を保存できませんでした。ページ上部のお知らせを確認してください。");
+      return;
+    }
+    submittedSuccessfully.current = true;
     if (onClose) {
       onClose();
       return;
@@ -102,7 +113,7 @@ export function ReservationForm({ vehicles, initial, reservation, onClose }: Res
   if (!vehicles.length) {
     return (
       <EmptyState>
-        <p>予約できる車両がありません。</p>
+        <p>稼働中の車両がありません。車両一覧で、予約したい車両の状態を確認してください。</p>
         <Link className="button button-secondary" href="/vehicles">
           車両一覧へ
         </Link>
@@ -111,15 +122,23 @@ export function ReservationForm({ vehicles, initial, reservation, onClose }: Res
   }
 
   return (
-    <Panel>
+    <Panel className="stack">
+      {isEditing && (
+        <h2 ref={editHeading} tabIndex={-1}>
+          予約を編集
+        </h2>
+      )}
       <form className="form-grid" onSubmit={submit}>
         <label className="field">
           <span>車両</span>
           <select
             required
-            value={form.vehicleId}
+            value={vehicles.some(({ id }) => id === form.vehicleId) ? form.vehicleId : ""}
             onChange={(event) => change("vehicleId", event.target.value)}
           >
+            <option value="" disabled>
+              車両を選択
+            </option>
             {vehicles.map((vehicle) => (
               <option key={vehicle.id} value={vehicle.id}>
                 {vehicle.name}

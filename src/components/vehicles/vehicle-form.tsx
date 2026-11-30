@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui";
 import type { Vehicle, VehicleStatus } from "@/lib/types";
-import { validateVehicle, vehicleStatuses } from "@/lib/vehicles";
+import { resolveVehicleOdometer, validateVehicle, vehicleStatuses } from "@/lib/vehicles";
 
 type VehicleFormProps = {
   vehicle?: Vehicle;
@@ -29,6 +29,7 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
   );
   const [openedOdometer] = useState(vehicle?.odometer);
   const [error, setError] = useState("");
+  const submittedSuccessfully = useRef(false);
 
   function change(field: keyof VehicleFields, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -37,6 +38,8 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittedSuccessfully.current) return;
+
     const submitted: Vehicle = {
       id: vehicle?.id ?? crypto.randomUUID(),
       name: form.name.trim(),
@@ -44,18 +47,7 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
       fuel: form.fuel.trim(),
       inspectionDate: form.inspectionDate,
       status: form.status as VehicleStatus,
-      odometer: (() => {
-        const parsed = /^\d+$/.test(form.odometer) ? Number(form.odometer) : NaN;
-        if (
-          vehicle &&
-          openedOdometer !== undefined &&
-          form.odometer === String(openedOdometer) &&
-          vehicle.odometer !== openedOdometer
-        ) {
-          return vehicle.odometer;
-        }
-        return parsed;
-      })(),
+      odometer: resolveVehicleOdometer(form.odometer, openedOdometer, vehicle?.odometer),
     };
     const validationError = validateVehicle(submitted);
     if (validationError) {
@@ -63,7 +55,8 @@ export function VehicleForm({ vehicle, onSave, onCancel }: VehicleFormProps) {
       return;
     }
 
-    onSave(submitted);
+    if (onSave(submitted)) submittedSuccessfully.current = true;
+    else setError("車両情報を保存できませんでした。ページ上部のお知らせを確認してください。");
   }
 
   return (

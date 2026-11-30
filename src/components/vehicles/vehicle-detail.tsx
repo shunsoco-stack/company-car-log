@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { downloadFile } from "@/components/backup/download-file";
 import { BackLink, EmptyState, Icon, Loading, PageHeading, Panel } from "@/components/ui";
@@ -13,13 +13,9 @@ import { VehicleForm } from "./vehicle-form";
 import { VehicleHistory } from "./vehicle-history";
 
 export function VehicleDetail({ id }: { id?: string }) {
-  const { data, now, commit } = useApp();
+  const { data } = useApp();
   const location = useRecordLocation(id);
-  const [editing, setEditing] = useState(false);
-  const [editSnapshot, setEditSnapshot] = useState<Vehicle | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  if (!location || !data || !now) return <Loading />;
+  if (!location || !data) return <Loading />;
 
   const vehicle = data.vehicles.find((entry) => entry.id === location.id);
   if (!vehicle) {
@@ -28,34 +24,45 @@ export function VehicleDetail({ id }: { id?: string }) {
         <BackLink href="/vehicles">車両一覧へ戻る</BackLink>
         <PageHeading title="車両が見つかりません" />
         <Panel>
-          <EmptyState>このブラウザに該当する車両データがありません。</EmptyState>
+          <EmptyState>
+            このブラウザーに該当する車両がありません。車両一覧から選び直してください。
+          </EmptyState>
         </Panel>
       </div>
     );
   }
+
+  return <VehicleContent key={vehicle.id} vehicle={vehicle} />;
+}
+
+function VehicleContent({ vehicle }: { vehicle: Vehicle }) {
+  const { data, now, commit } = useApp();
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const [saved, setSaved] = useState(false);
+  if (!data || !now) return <Loading />;
 
   const history = data.trips
     .filter((trip) => trip.vehicleId === vehicle.id)
     .sort((first, second) => second.returnedAt.localeCompare(first.returnedAt));
   const reservationQuery = new URLSearchParams({ vehicle: vehicle.id });
 
+  function closeForm() {
+    setEditing(false);
+    editButton.current?.focus();
+  }
+
   function updateVehicle(updated: Vehicle) {
     if (!data) return false;
-    const current = data.vehicles.find((entry) => entry.id === updated.id);
-    const next =
-      current && editSnapshot && updated.odometer === editSnapshot.odometer
-        ? { ...updated, odometer: current.odometer }
-        : updated;
-    const vehicles = data.vehicles.map((entry) => (entry.id === next.id ? next : entry));
+    const vehicles = data.vehicles.map((entry) => (entry.id === updated.id ? updated : entry));
     if (!commit({ ...data, vehicles })) return false;
-    setEditing(false);
-    setEditSnapshot(null);
+    closeForm();
     setSaved(true);
     return true;
   }
 
   function exportHistory() {
-    if (!data || !now || !vehicle) return;
+    if (!data || !now) return;
     downloadFile(
       buildTripCsv(history, data.vehicles),
       tripCsvFilename(vehicle.name, now.slice(0, 10)),
@@ -87,30 +94,24 @@ export function VehicleDetail({ id }: { id?: string }) {
       <Panel className="stack vehicle-detail-summary">
         <div className="section-heading">
           <h2>車両情報</h2>
-          {!editing && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => {
-                setSaved(false);
-                setEditSnapshot(vehicle);
-                setEditing(true);
-              }}
-            >
-              車両情報を編集
-            </button>
-          )}
-        </div>
-        {editing ? (
-          <VehicleForm
-            vehicle={vehicle}
-            onSave={updateVehicle}
-            onCancel={() => {
-              setEditing(false);
-              setEditSnapshot(null);
+          <button
+            ref={editButton}
+            type="button"
+            className="button button-secondary"
+            aria-expanded={editing}
+            aria-controls="vehicle-edit"
+            onClick={() => {
+              setSaved(false);
+              setEditing((previous) => !previous);
             }}
-          />
-        ) : (
+          >
+            車両情報を編集
+          </button>
+        </div>
+        <div id="vehicle-edit" hidden={!editing}>
+          {editing && <VehicleForm vehicle={vehicle} onSave={updateVehicle} onCancel={closeForm} />}
+        </div>
+        {!editing && (
           <>
             <dl className="detail-grid">
               <div>

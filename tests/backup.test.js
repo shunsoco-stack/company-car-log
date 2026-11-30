@@ -6,12 +6,16 @@ require("./register-typescript.js");
 
 const {
   loadData,
-  parseBackup,
+  parseBackup: parseBackupAt,
   saveData,
   STORAGE_KEY,
   stringifyBackup,
 } = require("../src/lib/storage.ts");
 const { createSeed } = require("../src/lib/seed.ts");
+
+function parseBackup(contents) {
+  return parseBackupAt(contents, new Date("2026-12-02T00:00:00Z"));
+}
 
 function validBackup() {
   return {
@@ -250,7 +254,8 @@ test("初回は指定時刻のデモを保存し、後日の読み込みでも�
   const storage = memoryStorage();
   const firstVisit = new Date("2026-12-01T14:59:00Z");
   const nextVisit = new Date("2026-12-05T15:01:00Z");
-  const expected = { data: createSeed(firstVisit), notice: null };
+  const data = createSeed(firstVisit);
+  const expected = { data, notice: null, readOnly: false, serialized: JSON.stringify(data) };
 
   assert.deepEqual(loadData(storage, firstVisit), expected);
   assert.deepEqual(parseBackup(storage.getItem(STORAGE_KEY)), expected.data);
@@ -262,7 +267,12 @@ test("saveDataの結果を後から読み込める", () => {
   const data = validBackup();
 
   saveData(storage, data);
-  assert.deepEqual(loadData(storage, new Date("2026-12-02T01:00:00Z")), { data, notice: null });
+  assert.deepEqual(loadData(storage, new Date("2026-12-02T01:00:00Z")), {
+    data,
+    notice: null,
+    readOnly: false,
+    serialized: storage.getItem(STORAGE_KEY),
+  });
 });
 
 test("破損した保存内容を残したまま、通知付きでデモを返す", () => {
@@ -273,6 +283,8 @@ test("破損した保存内容を残したまま、通知付きでデモを返�
 
   assert.deepEqual(result.data, createSeed(now));
   assert.match(result.notice, /読み込めなかった/);
+  assert.equal(result.readOnly, true);
+  assert.equal(result.serialized, corrupted);
   assert.equal(storage.getItem(STORAGE_KEY), corrupted);
 });
 
@@ -288,4 +300,98 @@ test("ストレージの書き込み失敗を呼び出し側へ返す", () => {
     () => saveData(storage, validBackup()),
     (reason) => reason === error,
   );
+});
+
+test("端末時計を巻き戻しても未来に見える保存済みの帰着記録をそのまま読み込む", () => {
+  const data = validBackup();
+  const serialized = stringifyBackup(data);
+  const storage = memoryStorage(serialized);
+  const rolledBack = new Date("2026-12-01T00:00:00Z");
+
+  assert.deepEqual(loadData(storage, rolledBack), {
+    data,
+    notice: null,
+    readOnly: false,
+    serialized,
+  });
+  assert.equal(storage.getItem(STORAGE_KEY), serialized);
+});
+
+test("帰着時刻が端末時計より1分未来のバックアップをインポート時は拒否する", () => {
+  const serialized = stringifyBackup(validBackup());
+  assert.throws(
+    () => parseBackupAt(serialized, new Date("2026-12-01T00:54:00Z")),
+    /現在より後の帰着日時/,
+  );
+});
+
+test("帰着時刻が端末時計と同じ分のバックアップは復元できる", () => {
+  const data = validBackup();
+  assert.deepEqual(parseBackupAt(stringifyBackup(data), new Date("2026-12-01T00:55:00Z")), data);
+});
+
+test("未来の予約や車検日を含むバックアップを復元できる", () => {
+  const data = validBackup();
+  data.reservations.push(
+    nextReservation(data, { start: "2027-04-01T09:00", end: "2027-04-01T10:00" }),
+  );
+  assert.deepEqual(parseBackup(stringifyBackup(data)), data);
+});
+
+const invalidStoredValues = [
+  ["空文字", ""],
+  ["空白だけ", " \r\n"],
+  ["JSONのnull", "null"],
+  [
+    "未知の予約状態",
+    JSON.stringify({
+      ...validBackup(),
+      reservations: [{ ...validBackup().reservations[0], status: "unknown" }],
+    }),
+  ],
+  ["存在しない車両への参照", JSON.stringify({ ...validBackup(), vehicles: [] })],
+];
+
+for (const [description, serialized] of invalidStoredValues) {
+  test(description + "の保存データを上書きせずに保護する", () => {
+    const values = memoryStorage(serialized);
+    const storage = {
+      getItem: values.getItem,
+      setItem() {
+        assert.fail("Invalid stored data was overwritten");
+      },
+    };
+    const now = new Date("2026-12-01T00:00:00Z");
+    const result = loadData(storage, now);
+
+    assert.deepEqual(result.data, createSeed(now));
+    assert.equal(result.readOnly, true);
+    assert.ok(result.notice);
+    assert.equal(result.serialized, serialized);
+    assert.equal(storage.getItem(STORAGE_KEY), serialized);
+  });
+}
+
+test("空のデータセットは入力済みデータとして読み込み、デモで置換しない", () => {
+  const data = { version: 1, vehicles: [], reservations: [], trips: [] };
+  const serialized = stringifyBackup(data);
+  const storage = memoryStorage(serialized);
+
+  assert.deepEqual(loadData(storage, new Date("2026-12-01T00:00:00Z")), {
+    data,
+    notice: null,
+    readOnly: false,
+    serialized,
+  });
+});
+
+test("不正なバックアップを検証した後も保存済みのコピーを読み込める", () => {
+  const data = validBackup();
+  const serialized = stringifyBackup(data);
+  const storage = memoryStorage(serialized);
+  const damagedBackup = { ...data, reservations: [] };
+
+  assert.throws(() => parseBackup(stringifyBackup(damagedBackup)), /存在しない予約/);
+  assert.equal(storage.getItem(STORAGE_KEY), serialized);
+  assert.deepEqual(loadData(storage, new Date("2026-12-01T10:00:00Z")).data, data);
 });
