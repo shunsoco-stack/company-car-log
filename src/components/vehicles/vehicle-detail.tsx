@@ -16,6 +16,7 @@ export function VehicleDetail({ id }: { id?: string }) {
   const { data, now, commit } = useApp();
   const location = useRecordLocation(id);
   const [editing, setEditing] = useState(false);
+  const [editSnapshot, setEditSnapshot] = useState<Vehicle | null>(null);
   const [saved, setSaved] = useState(false);
 
   if (!location || !data || !now) return <Loading />;
@@ -40,9 +41,15 @@ export function VehicleDetail({ id }: { id?: string }) {
 
   function updateVehicle(updated: Vehicle) {
     if (!data) return false;
-    const vehicles = data.vehicles.map((entry) => (entry.id === updated.id ? updated : entry));
+    const current = data.vehicles.find((entry) => entry.id === updated.id);
+    const next =
+      current && editSnapshot && updated.odometer === editSnapshot.odometer
+        ? { ...updated, odometer: current.odometer }
+        : updated;
+    const vehicles = data.vehicles.map((entry) => (entry.id === next.id ? next : entry));
     if (!commit({ ...data, vehicles })) return false;
     setEditing(false);
+    setEditSnapshot(null);
     setSaved(true);
     return true;
   }
@@ -86,6 +93,7 @@ export function VehicleDetail({ id }: { id?: string }) {
               className="button button-secondary"
               onClick={() => {
                 setSaved(false);
+                setEditSnapshot(vehicle);
                 setEditing(true);
               }}
             >
@@ -97,7 +105,10 @@ export function VehicleDetail({ id }: { id?: string }) {
           <VehicleForm
             vehicle={vehicle}
             onSave={updateVehicle}
-            onCancel={() => setEditing(false)}
+            onCancel={() => {
+              setEditing(false);
+              setEditSnapshot(null);
+            }}
           />
         ) : (
           <>
